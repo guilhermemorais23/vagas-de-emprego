@@ -125,11 +125,30 @@ def test_contar_mais_sem_guardar_vazio_ou_com_falha(api, claude):
     claude()
     c = api.post("/api/candidaturas/adaptar", json=VAGA).json()
     url = f"/api/candidaturas/{c['id']}/contar-mais"
-    assert api.post(url, json={"contado": " "}).status_code == 400
+    assert api.post(url, json={"contado": " "}).status_code == 200  # reescreve de novo, sem nada a mais
     assert api.post(url, json={"contado": "Só aqui", "guardar": False}).status_code == 200
     claude("limite", erro=True)
     assert api.post(url, json={"contado": "Outra coisa"}).status_code == 502
     assert api.get("/api/curriculos").json()[0]["extras"] == ""
+
+
+def test_reescrever_parte_sempre_do_curriculo_completo(api, claude):
+    com_base(api)
+    cortado = RESPOSTA["curriculo"].replace("- Reduzi em 16% o tempo de resposta.", "- Só o que a vaga pede.")
+    chamadas = claude(RESPOSTA | {"curriculo": cortado})
+    c = api.post("/api/candidaturas/adaptar", json=VAGA).json()
+    api.post(f"/api/candidaturas/{c['id']}/contar-mais", json={})
+    entrada = chamadas[-1][1]["input"]
+    assert "Reduzi em 16%" in entrada.split("<versao_atual>")[0]
+    assert "Só o que a vaga pede" in entrada.split("<versao_atual>")[1]
+
+
+def test_conta_palavras_chave_inteiras(api, claude):
+    com_base(api)
+    novo = RESPOSTA["curriculo"] + "\n- JavaScript"
+    claude(RESPOSTA | {"palavras_chave": ["Dev", "Java", "tempo de resposta"], "curriculo": novo})
+    obs = api.post("/api/candidaturas/adaptar", json=VAGA).json()["observacoes"]
+    assert "Palavras-chave da vaga no currículo: 2 de 3 (Dev, tempo de resposta)." in obs
 
 
 def test_banco_antigo_ganha_as_colunas_novas(tmp_path, monkeypatch):

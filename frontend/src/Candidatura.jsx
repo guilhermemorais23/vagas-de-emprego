@@ -138,8 +138,8 @@ export default function Candidatura({ id, base, avisar, recarregar, marcarAltera
               marcarAlterado(true)
             }} />
           <div className="acoes">
-            <button type="button" className="principal" disabled={ocupado || !mais.contado.trim()} onClick={contarMais}>
-              Reescrever com isso
+            <button type="button" className="principal" disabled={ocupado} onClick={contarMais}>
+              {mais.contado.trim() ? 'Reescrever com isso' : 'Reescrever de novo'}
             </button>
           </div>
         </section>

@@ -259,11 +259,11 @@ def curriculo_principal() -> dict | None:
     return next((c for c in listar_curriculos() if c["padrao"]), None)
 
 
-def reescrever(curriculo: str, vaga: str, dados: Contado) -> tuple[ia.Adaptacao, list[str]]:
+def reescrever(curriculo: str, vaga: str, dados: Contado, versao_atual: str = "") -> tuple[ia.Adaptacao, list[str]]:
     principal = curriculo_principal()
     guardado = principal["extras"] if principal else ""
     try:
-        resultado = ia.adaptar(curriculo, vaga, f"{guardado}\n{dados.contado}")
+        resultado = ia.adaptar(curriculo, vaga, f"{guardado}\n{dados.contado}", versao_atual)
     except ia.ErroIA as erro:
         raise HTTPException(502, str(erro))
     if principal and dados.guardar and dados.contado and dados.contado not in guardado:
@@ -301,18 +301,16 @@ def adaptar_vaga(dados: VagaColada):
 
 @app.post("/api/candidaturas/{id}/contar-mais")
 def contar_mais(id: int, dados: Contado):
-    """Reescreve o currículo desta vaga com o que a pessoa esqueceu de contar."""
-    if not dados.contado:
-        raise HTTPException(400, "Escreva o que você quer acrescentar.")
+    """Reescreve o currículo desta vaga a partir do completo, com o que a pessoa quiser acrescentar."""
     with db.conectar() as con:
         c = ver_candidatura(con, id)
     if c["arquivo_nome"]:
         raise HTTPException(400, "Esta vaga usa um PDF anexado. Remova o anexo para reescrever o texto.")
-    curriculo = c["conteudo"] or (curriculo_principal() or {}).get("conteudo", "")
+    curriculo = (curriculo_principal() or {}).get("conteudo") or c["conteudo"]
     if not curriculo.strip():
         raise HTTPException(400, "Esta vaga ainda não tem currículo.")
     vaga = c["texto_vaga"] or f"{c['vaga']} na empresa {c['empresa']}\n{c['requisitos']}"
-    novo, avisos = reescrever(curriculo, vaga, dados)
+    novo, avisos = reescrever(curriculo, vaga, dados, c["conteudo"])
     # Troca só os avisos automáticos; o que a pessoa anotou continua.
     anotacoes = [linha for linha in c["observacoes"].splitlines() if not linha.startswith(ia.INICIO_AVISOS)]
     with db.conectar() as con:
