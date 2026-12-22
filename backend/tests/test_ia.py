@@ -95,3 +95,54 @@ def test_sem_curriculo_ou_vaga_curta(api, claude):
     com_base(api)
     assert api.post("/api/candidaturas/adaptar", json={"texto": "oi"}).status_code == 422
     assert not chamadas
+
+
+def test_contar_mais_reescreve_guarda_e_preserva_anotacoes(api, claude):
+    com_base(api)
+    chamadas = claude()
+    c = api.post("/api/candidaturas/adaptar", json=VAGA).json()
+    url = f"/api/candidaturas/{c['id']}"
+    editada = c | {"observacoes": c["observacoes"] + "\nFalei com a Ana", "status": "enviada", "enviada_em": None}
+    api.put(url, json={k: editada[k] for k in ("empresa", "vaga", "area", "conteudo", "observacoes", "status")})
+    novo = RESPOSTA["curriculo"].replace("- Reduzi", "- Usei Jira por 8 meses.\n- Reduzi")
+    claude(RESPOSTA | {"curriculo": novo, "faltando": []})
+    r = api.post(f"{url}/contar-mais", json={"contado": "Usei Jira por 8 meses na Empresa"})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert "Jira" in c["conteudo"] and c["status"] == "enviada"
+    assert c["observacoes"] == "Falei com a Ana"  # sem aviso do 8, que a pessoa contou, nem do Go
+    entrada = chamadas[-1][1]["input"]
+    assert "Usei Jira por 8 meses na Empresa" in entrada and VAGA["texto"] in entrada
+    (base,) = api.get("/api/curriculos").json()
+    assert base["extras"] == "Usei Jira por 8 meses na Empresa" and base["conteudo"] == BASE
+    api.put(f"/api/curriculos/{base['id']}", json={"titulo": "Base", "conteudo": BASE})
+    api.post("/api/candidaturas/adaptar", json=VAGA)
+    assert "Usei Jira" in chamadas[-1][1]["input"]
+
+
+def test_contar_mais_sem_guardar_vazio_ou_com_falha(api, claude):
+    com_base(api)
+    claude()
+    c = api.post("/api/candidaturas/adaptar", json=VAGA).json()
+    url = f"/api/candidaturas/{c['id']}/contar-mais"
+    assert api.post(url, json={"contado": " "}).status_code == 400
+    assert api.post(url, json={"contado": "Só aqui", "guardar": False}).status_code == 200
+    claude("limite", erro=True)
+    assert api.post(url, json={"contado": "Outra coisa"}).status_code == 502
+    assert api.get("/api/curriculos").json()[0]["extras"] == ""
+
+
+def test_banco_antigo_ganha_as_colunas_novas(tmp_path, monkeypatch):
+    import sqlite3
+
+    from app import db
+    monkeypatch.setattr(config, "BANCO", tmp_path / "velho.db")
+    con = sqlite3.connect(config.BANCO)
+    con.executescript(db.ESQUEMA)
+    con.execute("INSERT INTO curriculos (titulo, conteudo, padrao) VALUES ('Full Stack', 'x', 1)")
+    con.commit()
+    con.close()
+    db.iniciar()
+    db.iniciar()
+    with db.conectar() as con:
+        assert dict(con.execute("SELECT titulo, extras FROM curriculos").fetchone()) == {"titulo": "Full Stack", "extras": ""}

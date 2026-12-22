@@ -5,7 +5,7 @@ import { Arquivo, Campo, EditorCurriculo } from './comum.jsx'
 export default function Curriculo({ id, curriculos, avisar, recarregar, marcarAlterado }) {
   const novo = id === 'nova'
   const salvo = curriculos.find((c) => String(c.id) === id)
-  const [c, setC] = useState(salvo || { titulo: '', conteudo: '', padrao: false })
+  const [c, setC] = useState(salvo || { titulo: '', conteudo: '', padrao: false, extras: '' })
   const [mudou, setMudou] = useState(false)
   const [ocupado, setOcupado] = useState(false)
 
@@ -29,9 +29,9 @@ export default function Curriculo({ id, curriculos, avisar, recarregar, marcarAl
   }
 
   async function salvar() {
-    const { titulo, conteudo, padrao } = c
+    const { titulo, conteudo, padrao, extras } = c
     const r = await api(novo ? '/curriculos' : `/curriculos/${id}`, {
-      method: novo ? 'POST' : 'PUT', corpo: { titulo, conteudo, padrao: Boolean(padrao) },
+      method: novo ? 'POST' : 'PUT', corpo: { titulo, conteudo, extras, padrao: Boolean(padrao) },
     })
     setMudou(false)
     marcarAlterado(false)
@@ -72,6 +72,8 @@ export default function Curriculo({ id, curriculos, avisar, recarregar, marcarAl
           Usar como base das vagas novas
         </label>
         <EditorCurriculo value={c.conteudo} onChange={(e) => mudar({ conteudo: e.target.value })} />
+        <Campo nome="Mais sobre você" rows={5} value={c.extras} onChange={(e) => mudar({ extras: e.target.value })}
+          dica="O que você contou nas vagas fica aqui. Não sai no PDF; serve para reescrever o currículo quando ajudar." />
         {!novo && (
           <div className="campo largo anexo">
             <p>{c.arquivo_nome ? <>Original guardado: <b>{c.arquivo_nome}</b></> : 'Guarde também o arquivo original (PDF ou DOCX).'}</p>

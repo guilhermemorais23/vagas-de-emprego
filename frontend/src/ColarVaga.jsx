@@ -1,30 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from './api.js'
-import { Campo } from './comum.jsx'
+import { Campo, ContarMais, Espera } from './comum.jsx'
 
 export default function ColarVaga({ principal, avisar, recarregar, marcarAlterado }) {
-  const [vaga, setVaga] = useState({ texto: '', empresa: '', link: '' })
-  const [segundos, setSegundos] = useState(null)
-  const trabalhando = segundos !== null
+  const [vaga, setVaga] = useState({ texto: '', empresa: '', link: '', contado: '', guardar: true })
+  const [trabalhando, setTrabalhando] = useState(false)
 
-  useEffect(() => {
-    if (!trabalhando) return
-    const relogio = setInterval(() => setSegundos((s) => s + 1), 1000)
-    return () => clearInterval(relogio)
-  }, [trabalhando])
+  function mudar(campos) {
+    setVaga((atual) => ({ ...atual, ...campos }))
+    marcarAlterado(true)
+  }
 
-  const ligar = (campo) => ({
-    value: vaga[campo],
-    onChange: (e) => {
-      const valor = e.target.value
-      setVaga((atual) => ({ ...atual, [campo]: valor }))
-      marcarAlterado(true)
-    },
-  })
+  const ligar = (campo) => ({ value: vaga[campo], onChange: (e) => mudar({ [campo]: e.target.value }) })
 
   async function enviar(e) {
     e.preventDefault()
-    setSegundos(0)
+    setTrabalhando(true)
     try {
       const salva = await api('/candidaturas/adaptar', { method: 'POST', corpo: vaga })
       marcarAlterado(false)
@@ -33,7 +24,7 @@ export default function ColarVaga({ principal, avisar, recarregar, marcarAlterad
       location.hash = `#/vagas/${salva.id}`
     } catch (erro) {
       avisar(erro.message, true)
-      setSegundos(null)
+      setTrabalhando(false)
     }
   }
 
@@ -47,16 +38,7 @@ export default function ColarVaga({ principal, avisar, recarregar, marcarAlterad
     )
   }
 
-  if (trabalhando) {
-    return (
-      <div className="espera" role="status">
-        <div className="roda" />
-        <h1>Reescrevendo seu currículo</h1>
-        <p className="sub">Pode levar um ou dois minutos. Deixe esta tela aberta.</p>
-        <small aria-hidden="true">{segundos} s</small>
-      </div>
-    )
-  }
+  if (trabalhando) return <Espera />
 
   return (
     <form onSubmit={enviar}>
@@ -68,6 +50,8 @@ export default function ColarVaga({ principal, avisar, recarregar, marcarAlterad
           placeholder="Cole aqui a descrição completa, com os requisitos" {...ligar('texto')} />
         <Campo nome="Empresa" maxLength={120} dica="Só se o texto não disser." {...ligar('empresa')} />
         <Campo nome="Link da vaga" type="url" placeholder="https://" dica="Opcional." {...ligar('link')} />
+        <ContarMais nome="Algo a mais que não está no seu currículo? (opcional)"
+          contado={vaga.contado} guardar={vaga.guardar} aoMudar={mudar} />
       </div>
       <div className="rodape">
         <a className="botao" href="#/vagas/manual">Preencher na mão</a>

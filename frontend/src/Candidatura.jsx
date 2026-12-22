@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, baixar } from './api.js'
-import { Arquivo, Campo, EditorCurriculo, STATUS } from './comum.jsx'
+import { Arquivo, Campo, ContarMais, EditorCurriculo, Espera, STATUS } from './comum.jsx'
 
 const VAZIA = {
   empresa: '', vaga: '', area: '', link: '', requisitos: '', observacoes: '',
@@ -12,6 +12,8 @@ export default function Candidatura({ id, base, avisar, recarregar, marcarAltera
   const [c, setC] = useState(nova ? { ...VAZIA, conteudo: base } : null)
   const [mudou, setMudou] = useState(false)
   const [ocupado, setOcupado] = useState(false)
+  const [mais, setMais] = useState({ contado: '', guardar: true })
+  const [reescrevendo, setReescrevendo] = useState(false)
 
   useEffect(() => {
     if (!nova) api(`/candidaturas/${id}`).then(setC, (e) => avisar(e.message, true))
@@ -70,6 +72,20 @@ export default function Candidatura({ id, base, avisar, recarregar, marcarAltera
     avisar(`Os 2 PDFs estão no PC, em ${r.pasta}`)
   })
 
+  const contarMais = comSalvo(async () => {
+    setReescrevendo(true)
+    try {
+      const salva = await api(`/candidaturas/${id}/contar-mais`, { method: 'POST', corpo: mais })
+      setC(salva)
+      setMais({ ...mais, contado: '' })
+      marcarAlterado(false)
+      await recarregar()
+      avisar(salva.aviso_pdf || 'Currículo reescrito e os 2 PDFs atualizados no PC.', Boolean(salva.aviso_pdf))
+    } finally {
+      setReescrevendo(false)
+    }
+  })
+
   const apagar = () => {
     if (!confirm(`Apagar a vaga da ${c.empresa}? Não dá para desfazer.`)) return
     fazer(async () => {
@@ -81,6 +97,7 @@ export default function Candidatura({ id, base, avisar, recarregar, marcarAltera
   }
 
   if (!c) return <p className="vazio">Carregando…</p>
+  if (reescrevendo) return <Espera />
 
   return (
     <form onSubmit={aoEnviar}>
@@ -109,6 +126,22 @@ export default function Candidatura({ id, base, avisar, recarregar, marcarAltera
             )}
           </div>
           <small>O “para enviar” substitui o anterior de mesmo nome. O “para guardar” fica um por vaga.</small>
+        </section>
+      )}
+
+      {!nova && !c.arquivo_nome && (
+        <section className="pdfs">
+          <h2>Esqueceu de contar algo?</h2>
+          <ContarMais nome="Escreva do seu jeito, e o currículo desta vaga é reescrito com isso" {...mais}
+            aoMudar={(campos) => {
+              setMais((atual) => ({ ...atual, ...campos }))
+              marcarAlterado(true)
+            }} />
+          <div className="acoes">
+            <button type="button" className="principal" disabled={ocupado || !mais.contado.trim()} onClick={contarMais}>
+              Reescrever com isso
+            </button>
+          </div>
         </section>
       )}
 

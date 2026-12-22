@@ -33,6 +33,7 @@ class Curriculo(BaseModel):
     titulo: str = Field(min_length=1, max_length=120)
     conteudo: str = ""
     padrao: bool = False
+    extras: str | None = None  # None mantém o que já estava guardado
 
 
 class Candidatura(BaseModel):
@@ -121,14 +122,15 @@ def gravar_curriculo(dados: Curriculo, id: int | None = None):
             existe = con.execute("SELECT 1 FROM curriculos").fetchone()
             padrao = dados.padrao or not existe  # o primeiro já vira o principal
             id = con.execute(
-                "INSERT INTO curriculos (titulo, conteudo, padrao) VALUES (?, ?, ?)",
-                (dados.titulo, dados.conteudo, padrao),
+                "INSERT INTO curriculos (titulo, conteudo, padrao, extras) VALUES (?, ?, ?, ?)",
+                (dados.titulo, dados.conteudo, padrao, dados.extras or ""),
             ).lastrowid
         else:
             padrao = dados.padrao or bool(buscar(con, "curriculos", id)["padrao"])
             con.execute(
-                "UPDATE curriculos SET titulo = ?, conteudo = ?, padrao = ?, atualizado_em = datetime('now') "
-                "WHERE id = ?", (dados.titulo, dados.conteudo, padrao, id),
+                "UPDATE curriculos SET titulo = ?, conteudo = ?, padrao = ?, extras = COALESCE(?, extras), "
+                "atualizado_em = datetime('now') WHERE id = ?",
+                (dados.titulo, dados.conteudo, padrao, dados.extras, id),
             )
         if padrao:
             con.execute("UPDATE curriculos SET padrao = 0 WHERE id <> ?", (id,))
@@ -240,33 +242,86 @@ def criar_candidatura(dados: Candidatura):
     return gravar_candidatura(dados)
 
 
-class VagaColada(BaseModel):
+class Contado(BaseModel):
+    """O que a pessoa lembrou de contar; guardar=True vale também para as próximas vagas."""
     model_config = ConfigDict(str_strip_whitespace=True)
+    contado: str = Field(default="", max_length=5000)
+    guardar: bool = True
+
+
+class VagaColada(Contado):
     texto: str = Field(min_length=40, max_length=30000)
     empresa: str = Field(default="", max_length=120)
     link: str = Field(default="", pattern=r"^(https?://\S+)?$")
 
 
-@app.post("/api/candidaturas/adaptar", status_code=201)
-def adaptar_vaga(dados: VagaColada):
-    """Lê a vaga colada, reescreve o currículo principal, cadastra tudo e grava os dois PDFs."""
-    base = next((c for c in listar_curriculos() if c["padrao"]), None)
-    if not base or not base["conteudo"].strip():
-        raise HTTPException(400, "Importe seu currículo na aba Currículos antes de reescrever.")
+def curriculo_principal() -> dict | None:
+    return next((c for c in listar_curriculos() if c["padrao"]), None)
+
+
+def reescrever(curriculo: str, vaga: str, dados: Contado) -> tuple[ia.Adaptacao, list[str]]:
+    principal = curriculo_principal()
+    guardado = principal["extras"] if principal else ""
     try:
-        novo, avisos = ia.adaptar(base["conteudo"], dados.texto)
+        resultado = ia.adaptar(curriculo, vaga, f"{guardado}\n{dados.contado}")
     except ia.ErroIA as erro:
         raise HTTPException(502, str(erro))
-    salva = gravar_candidatura(Candidatura(
-        empresa=(dados.empresa or novo.empresa or "Empresa não informada")[:120], vaga=novo.vaga[:160],
-        area=novo.area[:60], link=dados.link, requisitos=novo.requisitos,
-        observacoes="\n".join(avisos), conteudo=novo.curriculo,
-    ))
+    if principal and dados.guardar and dados.contado and dados.contado not in guardado:
+        with db.conectar() as con:
+            con.execute("UPDATE curriculos SET extras = ? WHERE id = ?",
+                        (f"{guardado}\n{dados.contado}".strip(), principal["id"]))
+    return resultado
+
+
+def com_pdfs(salva: dict) -> dict:
     try:
         salvar_no_pc(salva["id"])
     except HTTPException as erro:  # a vaga já está salva; só o arquivo ficou para depois
         return salva | {"aviso_pdf": erro.detail}
     return salva
+
+
+@app.post("/api/candidaturas/adaptar", status_code=201)
+def adaptar_vaga(dados: VagaColada):
+    """Lê a vaga colada, reescreve o currículo principal, cadastra tudo e grava os dois PDFs."""
+    base = curriculo_principal()
+    if not base or not base["conteudo"].strip():
+        raise HTTPException(400, "Importe seu currículo na aba Currículos antes de reescrever.")
+    novo, avisos = reescrever(base["conteudo"], dados.texto, dados)
+    salva = gravar_candidatura(Candidatura(
+        empresa=(dados.empresa or novo.empresa or "Empresa não informada")[:120], vaga=novo.vaga[:160],
+        area=novo.area[:60], link=dados.link, requisitos=novo.requisitos,
+        observacoes="\n".join(avisos), conteudo=novo.curriculo,
+    ))
+    with db.conectar() as con:
+        con.execute("UPDATE candidaturas SET texto_vaga = ? WHERE id = ?", (dados.texto, salva["id"]))
+        salva = ver_candidatura(con, salva["id"])
+    return com_pdfs(salva)
+
+
+@app.post("/api/candidaturas/{id}/contar-mais")
+def contar_mais(id: int, dados: Contado):
+    """Reescreve o currículo desta vaga com o que a pessoa esqueceu de contar."""
+    if not dados.contado:
+        raise HTTPException(400, "Escreva o que você quer acrescentar.")
+    with db.conectar() as con:
+        c = ver_candidatura(con, id)
+    if c["arquivo_nome"]:
+        raise HTTPException(400, "Esta vaga usa um PDF anexado. Remova o anexo para reescrever o texto.")
+    curriculo = c["conteudo"] or (curriculo_principal() or {}).get("conteudo", "")
+    if not curriculo.strip():
+        raise HTTPException(400, "Esta vaga ainda não tem currículo.")
+    vaga = c["texto_vaga"] or f"{c['vaga']} na empresa {c['empresa']}\n{c['requisitos']}"
+    novo, avisos = reescrever(curriculo, vaga, dados)
+    # Troca só os avisos automáticos; o que a pessoa anotou continua.
+    anotacoes = [linha for linha in c["observacoes"].splitlines() if not linha.startswith(ia.INICIO_AVISOS)]
+    with db.conectar() as con:
+        con.execute(
+            "UPDATE candidaturas SET conteudo = ?, observacoes = ?, atualizado_em = datetime('now') WHERE id = ?",
+            (novo.curriculo, "\n".join([*anotacoes, *avisos]).strip(), id),
+        )
+        salva = ver_candidatura(con, id)
+    return com_pdfs(salva)
 
 
 @app.put("/api/candidaturas/{id}")

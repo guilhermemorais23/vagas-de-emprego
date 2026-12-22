@@ -34,10 +34,22 @@ CREATE TABLE IF NOT EXISTS candidaturas (
 """
 
 
+# Colunas criadas depois da primeira versão, para bancos que já existem.
+NOVAS_COLUNAS = {
+    "curriculos": {"extras": "TEXT NOT NULL DEFAULT ''"},
+    "candidaturas": {"texto_vaga": "TEXT NOT NULL DEFAULT ''"},
+}
+
+
 def iniciar():
     config.BANCO.parent.mkdir(parents=True, exist_ok=True)
     with conectar() as con:
         con.executescript(ESQUEMA)
+        for tabela, colunas in NOVAS_COLUNAS.items():
+            existentes = {c["name"] for c in con.execute(f"PRAGMA table_info({tabela})")}
+            for nome, tipo in colunas.items():
+                if nome not in existentes:
+                    con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {tipo}")
 
 
 @contextmanager

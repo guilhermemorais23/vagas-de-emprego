@@ -17,6 +17,9 @@ O de enviar substitui o anterior de mesmo nome; o de guardar fica um por vaga.
 Em **Nova vaga**, cole o texto da vaga e clique em **Reescrever meu currículo**. O sistema adapta o currículo
 principal, cadastra a vaga e grava os dois PDFs. O que a vaga pede e não está no seu currículo vai para as observações.
 
+Lembrou de algo depois? Abra a candidatura, escreva em **Esqueceu de contar algo?** e clique em **Reescrever com isso**.
+O que você marcar para lembrar fica em **Mais sobre você**, no currículo principal, e vale para as próximas vagas.
+
 Isso usa o [Claude Code](https://claude.com/claude-code) instalado e logado no PC, dentro do limite da sua conta.
 
 ## Como abrir
