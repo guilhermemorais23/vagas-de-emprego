@@ -26,6 +26,7 @@ Regras do currículo adaptado:
 - Use somente fatos do currículo original. Nunca invente nem aumente experiência, tecnologia, nível, cargo, empresa, data, número, curso ou idioma.
 - Se a vaga pede algo que não está no original, não coloque no currículo: liste em "faltando".
 - Adapte o título profissional, o resumo, a ordem das competências e dos tópicos, destacando o que a vaga pede.
+- Não coloque nível (júnior, pleno, sênior, estágio) no título profissional nem no resumo, mesmo que a vaga diga.
 - Use os termos da vaga quando significarem a mesma coisa que já está no original.
 - Pode encurtar o que não interessa à vaga, mas mantenha todos os empregos com cargo, empresa e datas, e toda a formação.
 - Mantenha nome e contatos idênticos e o mesmo formato de marcação (#, ##, ###, -, **). O texto deve caber em uma página.
@@ -34,7 +35,7 @@ Regras do currículo adaptado:
 Responda somente com um objeto JSON, sem comentários nem bloco de código:
 {"empresa": "nome da empresa, ou vazio se a vaga não disser",
  "vaga": "título da vaga",
- "area": "uma ou duas palavras para o nome do arquivo, como Fullstack, Front-End ou Back-End",
+ "area": "uma ou duas palavras para o nome do arquivo, como Fullstack, Front-End ou Back-End, sem nível",
  "requisitos": "requisitos da vaga, um por linha",
  "curriculo": "currículo adaptado completo",
  "faltando": ["requisito da vaga que não aparece no currículo"]}"""
