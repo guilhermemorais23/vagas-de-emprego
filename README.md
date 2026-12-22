@@ -12,6 +12,13 @@ O **Painel** mostra quantas candidaturas você já enviou, o ritmo por semana, a
 O botão **Salvar os 2 na pasta do PC** grava em `Curriculos`, dentro da sua pasta de usuário.
 O de enviar substitui o anterior de mesmo nome; o de guardar fica um por vaga.
 
+## Reescrever o currículo para uma vaga
+
+Em **Nova vaga**, cole o texto da vaga e clique em **Reescrever meu currículo**. O sistema adapta o currículo
+principal, cadastra a vaga e grava os dois PDFs. O que a vaga pede e não está no seu currículo vai para as observações.
+
+Isso usa o [Claude Code](https://claude.com/claude-code) instalado e logado no PC, dentro do limite da sua conta.
+
 ## Como abrir
 
 Precisa de Python 3.10+ e Node 20.19+ (ou 22.12+).
@@ -53,6 +60,8 @@ uma vaga, já grava os dois PDFs na pasta do PC. Reenviar a mesma empresa e vaga
 | `CURRICULO_PASTA` | `Curriculos` na pasta do usuário |
 | `CURRICULO_BANCO` | `dados/vagas.db` |
 | `CURRICULO_PORTA` | `8000` |
+| `CURRICULO_MODELO` | `sonnet` |
+| `CURRICULO_CLAUDE` | caminho do Claude Code, se ele não for achado sozinho |
 
 ## Desenvolvimento
 

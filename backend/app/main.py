@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import config, db, entrada, leitura, nomes, pdf
+from . import config, db, entrada, ia, leitura, nomes, pdf
 
 LIMITE_ARQUIVO = 10 * 1024 * 1024
 TIPOS = {
@@ -238,6 +238,35 @@ def gravar_candidatura(dados: Candidatura, id: int | None = None):
 @app.post("/api/candidaturas", status_code=201)
 def criar_candidatura(dados: Candidatura):
     return gravar_candidatura(dados)
+
+
+class VagaColada(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    texto: str = Field(min_length=40, max_length=30000)
+    empresa: str = Field(default="", max_length=120)
+    link: str = Field(default="", pattern=r"^(https?://\S+)?$")
+
+
+@app.post("/api/candidaturas/adaptar", status_code=201)
+def adaptar_vaga(dados: VagaColada):
+    """Lê a vaga colada, reescreve o currículo principal, cadastra tudo e grava os dois PDFs."""
+    base = next((c for c in listar_curriculos() if c["padrao"]), None)
+    if not base or not base["conteudo"].strip():
+        raise HTTPException(400, "Importe seu currículo na aba Currículos antes de reescrever.")
+    try:
+        novo, avisos = ia.adaptar(base["conteudo"], dados.texto)
+    except ia.ErroIA as erro:
+        raise HTTPException(502, str(erro))
+    salva = gravar_candidatura(Candidatura(
+        empresa=(dados.empresa or novo.empresa or "Empresa não informada")[:120], vaga=novo.vaga[:160],
+        area=novo.area[:60], link=dados.link, requisitos=novo.requisitos,
+        observacoes="\n".join(avisos), conteudo=novo.curriculo,
+    ))
+    try:
+        salvar_no_pc(salva["id"])
+    except HTTPException as erro:  # a vaga já está salva; só o arquivo ficou para depois
+        return salva | {"aviso_pdf": erro.detail}
+    return salva
 
 
 @app.put("/api/candidaturas/{id}")

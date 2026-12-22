@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.js'
 import Candidatura from './Candidatura.jsx'
+import ColarVaga from './ColarVaga.jsx'
 import Curriculo from './Curriculo.jsx'
 import Painel from './Painel.jsx'
 import { Arquivo, STATUS, dataCurta } from './comum.jsx'
@@ -137,8 +138,9 @@ export default function App() {
 
       <main>
         {pronto && painel && <Painel vagas={vagas} verLista={verLista} />}
-        {pronto && rota.id && rota.aba === 'vagas' && (
-          <Candidatura key={rota.id} id={rota.id} base={principal?.conteudo || ''} {...comuns} />
+        {pronto && rota.id === 'nova' && rota.aba === 'vagas' && <ColarVaga principal={principal} {...comuns} />}
+        {pronto && rota.id && rota.id !== 'nova' && rota.aba === 'vagas' && (
+          <Candidatura key={rota.id} id={rota.id === 'manual' ? 'nova' : rota.id} base={principal?.conteudo || ''} {...comuns} />
         )}
         {pronto && rota.id && rota.aba === 'curriculos' && (
           <Curriculo key={rota.id} id={rota.id} curriculos={curriculos} {...comuns} />
