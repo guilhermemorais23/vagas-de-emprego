@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import config, db, nomes, pdf
+from . import config, db, entrada, nomes, pdf
 
 LIMITE_ARQUIVO = 10 * 1024 * 1024
 TIPOS = {
@@ -19,7 +19,9 @@ TIPOS = {
 @asynccontextmanager
 async def ciclo(_app):
     db.iniciar()
+    parar = entrada.vigiar(config.BANCO.parent / "entrada", receber)
     yield
+    parar.set()
 
 
 app = FastAPI(title="Vagas de emprego", lifespan=ciclo)
@@ -275,6 +277,34 @@ def salvar_no_pc(id: int):
         except OSError as erro:
             raise HTTPException(500, f"Não consegui gravar em {destino.parent}: {erro.strerror}.")
     return {"pasta": str(config.PASTA_PDFS), "arquivos": [str(d) for d in destinos]}
+
+
+# ---------- caixa de entrada ----------
+
+def receber(dados: dict):
+    if not isinstance(dados, dict):
+        raise ValueError("o arquivo precisa ter um único objeto")
+    if "vaga" not in dados:
+        novo = Curriculo(**dados)
+        with db.conectar() as con:
+            atual = next((c for c in con.execute("SELECT id, titulo FROM curriculos")
+                          if c["titulo"].lower() == novo.titulo.lower()), None)
+        gravar_curriculo(novo, atual and atual["id"])
+        return
+    nova = Candidatura(**dados)
+    with db.conectar() as con:
+        chave = (nova.empresa.lower(), nova.vaga.lower())
+        atual = next((dict(c) for c in con.execute("SELECT * FROM candidaturas ORDER BY id DESC")
+                      if (c["empresa"].lower(), c["vaga"].lower()) == chave), None)
+    if atual:
+        nova = Candidatura(**{c: atual[c] for c in Candidatura.model_fields} | nova.model_dump(exclude_unset=True))
+    salva = gravar_candidatura(nova, atual and atual["id"])
+    if salva["conteudo"] or salva["arquivo_nome"]:
+        try:
+            salvar_no_pc(salva["id"])
+        except HTTPException as erro:
+            # A vaga já está salva; o arquivo volta para a fila até o PDF aberto ser fechado.
+            raise RuntimeError(erro.detail) from erro
 
 
 if config.FRONTEND.is_dir():

@@ -39,6 +39,9 @@ O botão **Importar** aceita um `.json` de vaga ou de currículo:
 { "titulo": "Front-End", "padrao": true, "conteudo": "# Nome..." }
 ```
 
+Para automatizar, deixe o `.json` em `dados/entrada`: o sistema cadastra sozinho em segundos e, se for
+uma vaga, já grava os dois PDFs na pasta do PC. Reenviar a mesma empresa e vaga atualiza a que existe.
+
 ## Configuração opcional
 
 | Variável | Padrão |

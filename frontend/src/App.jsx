@@ -33,7 +33,17 @@ export default function App() {
     }
   }, [avisar])
 
-  useEffect(() => { recarregar() }, [recarregar])
+  // Vagas podem chegar sozinhas pela caixa de entrada: a lista se atualiza com a tela aberta.
+  useEffect(() => {
+    recarregar()
+    const atualizar = () => { if (!document.hidden) recarregar() }
+    const relogio = setInterval(atualizar, 10000)
+    document.addEventListener('visibilitychange', atualizar)
+    return () => {
+      clearInterval(relogio)
+      document.removeEventListener('visibilitychange', atualizar)
+    }
+  }, [recarregar])
 
   useEffect(() => {
     let atual = location.hash
