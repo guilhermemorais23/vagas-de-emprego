@@ -7,6 +7,8 @@ Sistema pessoal para guardar currículos e candidaturas. Cada vaga gera o mesmo 
 | Enviar para a empresa | `Curriculo Guilherme Morais Fullstack.pdf` |
 | Guardar no seu arquivo | `Curriculo Guilherme Morais - Empresa - Vaga.pdf` |
 
+O **Painel** mostra quantas candidaturas você já enviou, o ritmo por semana, a situação de cada uma e as que estão sem resposta há 7 dias ou mais.
+
 O botão **Salvar os 2 na pasta do PC** grava em `Curriculos`, dentro da sua pasta de usuário.
 O de enviar substitui o anterior de mesmo nome; o de guardar fica um por vaga.
 

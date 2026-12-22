@@ -8,6 +8,7 @@
   --fraco: #a5b7d8;
   --azul: #2f6bed;
   --foco: #8db4ff;
+  --dado: #6ea2ff;
   --erro: #ffaaa5;
   font: 16px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
 }
@@ -109,18 +110,58 @@ pre { margin: 0; padding: 12px; background: var(--painel); border-radius: 8px; w
 .aviso.erro { background: #ffd9d6; }
 .aviso button { margin-left: auto; background: none; border: 0; color: inherit; }
 
+.inteiro main { grid-column: 1 / -1; padding-bottom: 40px; }
+.painel { display: grid; gap: 28px; max-width: 1080px; margin: 0 auto; }
+.painel h2 { margin-bottom: 14px; }
+.painel.inicio { justify-items: start; gap: 12px; padding-top: 12vh; }
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.destaque { display: flex; align-items: baseline; gap: 14px; }
+.destaque strong { font-size: 4rem; line-height: 1; font-weight: 650; }
+.destaque h1 { font-size: 1.25rem; font-weight: 500; }
+.numeros { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-block: 1px solid var(--linha); }
+.numeros div { padding: 16px 20px; }
+.numeros div + div { border-left: 1px solid var(--linha); }
+.numeros div:first-child { padding-left: 0; }
+.numeros dt { color: var(--fraco); font-size: .92rem; }
+.numeros dd { margin: 0; font-size: 1.7rem; font-weight: 600; line-height: 1.3; }
+.quadros { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.quadros section { padding: 20px; background: var(--painel); border-radius: 12px; min-width: 0; }
+.colunas { display: grid; grid-template-columns: repeat(8, 1fr); margin: 0; padding: 0; list-style: none; }
+.colunas li { display: grid; grid-template-rows: 1fr auto auto; justify-items: center; height: 200px; }
+.colunas b { align-self: end; padding-bottom: 4px; }
+.colunas i { width: 22px; background: var(--dado); border-radius: 4px 4px 0 0; }
+.colunas small { width: 100%; padding-top: 6px; border-top: 1px solid var(--linha); text-align: center; font-size: .75rem; }
+.situacoes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.situacoes button {
+  display: grid; grid-template-columns: 90px 1fr 28px; gap: 12px; width: 100%; min-height: 40px; padding: 4px 8px;
+  text-align: left; background: none; border-color: transparent;
+}
+.situacoes i { display: block; height: 12px; }
+.situacoes i i { height: 12px; background: var(--dado); border-radius: 0 4px 4px 0; }
+.situacoes b { text-align: right; }
+.paradas a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding-inline: 0; }
+
 @media (max-width: 820px) {
+  .quadros { grid-template-columns: minmax(0, 1fr); }
   .app { grid-template: auto 1fr / minmax(0, 1fr); }
   header { gap: 20px; padding: 0 16px; justify-content: space-between; }
   header strong { font-size: 1rem; }
   nav { gap: 16px; }
   aside { position: static; height: auto; border: 0; padding: 16px; }
   main { padding: 12px 16px 0; }
-  .app:not(.aberto) main, .aberto aside { display: none; }
+  .app:not(.aberto, .inteiro) main, .aberto aside { display: none; }
   .voltar { display: inline-flex; align-items: center; min-height: 44px; color: var(--fraco); text-decoration: none; }
   .aviso { left: 16px; right: 16px; }
 }
 @media (max-width: 560px) {
+  header strong { display: none; }
+  nav { flex: 1; justify-content: space-between; }
+  .numeros { grid-template-columns: 1fr 1fr; }
+  .numeros div, .numeros div:first-child { padding: 12px 0; }
+  .numeros div:nth-child(even) { padding-left: 16px; }
+  .numeros div:nth-child(3) { border-left: 0; }
+  .numeros div:nth-child(n + 3) { border-top: 1px solid var(--linha); }
+  .topo .botao { width: 100%; }
   .grade { grid-template-columns: minmax(0, 1fr); }
   .rodape button { flex: 1; padding-inline: 10px; }
 }

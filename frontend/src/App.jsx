@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.js'
 import Candidatura from './Candidatura.jsx'
 import Curriculo from './Curriculo.jsx'
+import Painel from './Painel.jsx'
 import { Arquivo, STATUS, dataCurta } from './comum.jsx'
 
 // Endereço no formato #/vagas/12, para o botão voltar do celular funcionar.
 function lerRota() {
   const [, aba, id] = location.hash.split('/')
-  return { aba: aba === 'curriculos' ? 'curriculos' : 'vagas', id: id || null }
+  return { aba: ['vagas', 'curriculos'].includes(aba) ? aba : 'painel', id: id || null }
 }
 
 let alterado = false
@@ -18,7 +19,7 @@ export default function App() {
   const [vagas, setVagas] = useState(null)
   const [curriculos, setCurriculos] = useState(null)
   const [aviso, setAviso] = useState(null)
-  const [rascunho, setRascunho] = useState(null)
+  const [status, setStatus] = useState('')
 
   const avisar = useCallback((texto, erro = false) => setAviso({ texto, erro }), [])
 
@@ -39,7 +40,7 @@ export default function App() {
     const mudou = () => {
       if (location.hash === atual) return
       if (alterado && !confirm('Sair sem salvar o que você mudou?')) {
-        history.pushState(null, '', atual || '#/vagas')
+        history.pushState(null, '', atual || '#/painel')
         return
       }
       alterado = false
@@ -80,21 +81,28 @@ export default function App() {
     }
   }
 
+  function verLista(situacao) {
+    setStatus(situacao)
+    location.hash = '#/vagas'
+  }
+
   const pronto = vagas && curriculos
+  const painel = rota.aba === 'painel'
   const principal = curriculos?.find((c) => c.padrao)
   const comuns = { avisar, recarregar, marcarAlterado }
 
   return (
-    <div className={rota.id ? 'app aberto' : 'app'}>
+    <div className={painel ? 'app inteiro' : rota.id ? 'app aberto' : 'app'}>
       <header>
         <strong>Minhas vagas</strong>
         <nav>
+          <a href="#/painel" aria-current={rota.aba === 'painel' ? 'page' : undefined}>Painel</a>
           <a href="#/vagas" aria-current={rota.aba === 'vagas' ? 'page' : undefined}>Candidaturas</a>
           <a href="#/curriculos" aria-current={rota.aba === 'curriculos' ? 'page' : undefined}>Currículos</a>
         </nav>
       </header>
 
-      <aside>
+      {!painel && <aside>
         <div className="acoes">
           <a className="botao principal" href={`#/${rota.aba}/nova`}>
             {rota.aba === 'vagas' ? 'Nova vaga' : 'Novo currículo'}
@@ -102,18 +110,19 @@ export default function App() {
           <Arquivo aceita=".json" aoEscolher={importar}>Importar</Arquivo>
         </div>
         {pronto && (rota.aba === 'vagas'
-          ? <ListaVagas vagas={vagas} atual={rota.id} />
+          ? <ListaVagas vagas={vagas} atual={rota.id} status={status} setStatus={setStatus} />
           : <ListaCurriculos curriculos={curriculos} atual={rota.id} />)}
-      </aside>
+      </aside>}
 
       <main>
+        {pronto && painel && <Painel vagas={vagas} verLista={verLista} />}
         {pronto && rota.id && rota.aba === 'vagas' && (
           <Candidatura key={rota.id} id={rota.id} base={principal?.conteudo || ''} {...comuns} />
         )}
         {pronto && rota.id && rota.aba === 'curriculos' && (
           <Curriculo key={rota.id} id={rota.id} curriculos={curriculos} {...comuns} />
         )}
-        {!rota.id && <p className="vazio">Escolha um item da lista ou crie um novo.</p>}
+        {!painel && !rota.id && <p className="vazio">Escolha um item da lista ou crie um novo.</p>}
       </main>
 
       {aviso && (
@@ -126,9 +135,8 @@ export default function App() {
   )
 }
 
-function ListaVagas({ vagas, atual }) {
+function ListaVagas({ vagas, atual, status, setStatus }) {
   const [busca, setBusca] = useState('')
-  const [status, setStatus] = useState('')
   if (!vagas.length) return <p className="vazio">Nenhuma vaga ainda. Crie uma ou importe o arquivo da vaga.</p>
   const filtradas = vagas.filter((v) =>
     (!status || v.status === status) &&
