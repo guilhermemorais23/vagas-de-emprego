@@ -4,10 +4,11 @@ from typing import Literal
 from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import config, db, entrada, nomes, pdf
+from . import config, db, entrada, leitura, nomes, pdf
 
 LIMITE_ARQUIVO = 10 * 1024 * 1024
 TIPOS = {
@@ -137,6 +138,24 @@ def gravar_curriculo(dados: Curriculo, id: int | None = None):
 @app.post("/api/curriculos", status_code=201)
 def criar_curriculo(dados: Curriculo):
     return gravar_curriculo(dados)
+
+
+@app.post("/api/curriculos/importar-pdf", status_code=201)
+async def importar_pdf(arquivo: UploadFile):
+    conteudo, nome = await ler_arquivo(arquivo, ("pdf",))
+    try:
+        texto = await run_in_threadpool(lambda: leitura.estruturar(leitura.extrair(conteudo)))
+    except Exception:  # com senha, danificado ou fora do padrão
+        raise HTTPException(400, "Não consegui ler esse PDF. Veja se ele abre normalmente e não tem senha.")
+    base = titulo = leitura.titulo_do_arquivo(nome)
+    usados = {c["titulo"].lower() for c in listar_curriculos()}
+    numero = 2
+    while titulo.lower() in usados:
+        titulo, numero = f"{base} ({numero})", numero + 1
+    novo = gravar_curriculo(Curriculo(titulo=titulo, conteudo=texto))
+    with db.conectar() as con:
+        con.execute("UPDATE curriculos SET arquivo = ?, arquivo_nome = ? WHERE id = ?", (conteudo, nome, novo["id"]))
+        return sem_arquivo(buscar(con, "curriculos", novo["id"]))
 
 
 @app.put("/api/curriculos/{id}")

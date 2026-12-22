@@ -75,11 +75,20 @@ export default function App() {
 
   async function importar(arquivo) {
     try {
+      if (/\.pdf$/i.test(arquivo.name)) {
+        const novo = await api('/curriculos/importar-pdf', { method: 'POST', arquivo })
+        await recarregar()
+        avisar(novo.conteudo
+          ? `Currículo “${novo.titulo}” importado. Confira o texto.`
+          : 'PDF guardado, mas ele é uma imagem e não deu para ler o texto.', !novo.conteudo)
+        location.hash = `#/curriculos/${novo.id}`
+        return
+      }
       let dados
       try {
         dados = JSON.parse(await arquivo.text())
       } catch {
-        throw new Error('Esse arquivo não é uma vaga nem um currículo exportado (.json).')
+        throw new Error('Escolha um currículo em PDF ou um arquivo .json do sistema.')
       }
       const ehVaga = Boolean(dados?.vaga)
       const salvo = await api(ehVaga ? '/candidaturas' : '/curriculos', { method: 'POST', corpo: dados })
@@ -117,7 +126,9 @@ export default function App() {
           <a className="botao principal" href={`#/${rota.aba}/nova`}>
             {rota.aba === 'vagas' ? 'Nova vaga' : 'Novo currículo'}
           </a>
-          <Arquivo aceita=".json" aoEscolher={importar}>Importar</Arquivo>
+          <Arquivo aceita={rota.aba === 'vagas' ? '.json' : '.pdf,.json'} aoEscolher={importar}>
+            {rota.aba === 'vagas' ? 'Importar' : 'Importar PDF'}
+          </Arquivo>
         </div>
         {pronto && (rota.aba === 'vagas'
           ? <ListaVagas vagas={vagas} atual={rota.id} status={status} setStatus={setStatus} />

@@ -29,7 +29,10 @@ para fazer backup, copie-o com o sistema fechado.
 
 ## Importar
 
-O botão **Importar** aceita um `.json` de vaga ou de currículo:
+Em **Currículos**, o botão **Importar PDF** cria um currículo a partir do seu PDF: guarda o original e
+lê o texto para você editar. Confira o texto, porque a divisão em seções é deduzida.
+
+O sistema também aceita um `.json` de vaga ou de currículo:
 
 ```json
 { "empresa": "", "vaga": "", "area": "Fullstack", "link": "", "requisitos": "", "conteudo": "# Nome..." }
