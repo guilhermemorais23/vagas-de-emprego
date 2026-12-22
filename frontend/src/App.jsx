@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from './api.js'
+import Candidatura from './Candidatura.jsx'
+import Curriculo from './Curriculo.jsx'
+import { Arquivo, STATUS, dataCurta } from './comum.jsx'
+
+// Endereço no formato #/vagas/12, para o botão voltar do celular funcionar.
+function lerRota() {
+  const [, aba, id] = location.hash.split('/')
+  return { aba: aba === 'curriculos' ? 'curriculos' : 'vagas', id: id || null }
+}
+
+let alterado = false
+const marcarAlterado = (valor) => { alterado = valor }
+
+export default function App() {
+  const [rota, setRota] = useState(lerRota)
+  const [vagas, setVagas] = useState(null)
+  const [curriculos, setCurriculos] = useState(null)
+  const [aviso, setAviso] = useState(null)
+  const [rascunho, setRascunho] = useState(null)
+
+  const avisar = useCallback((texto, erro = false) => setAviso({ texto, erro }), [])
+
+  const recarregar = useCallback(async () => {
+    try {
+      const [v, c] = await Promise.all([api('/candidaturas'), api('/curriculos')])
+      setVagas(v)
+      setCurriculos(c)
+    } catch (e) {
+      avisar(e.message, true)
+    }
+  }, [avisar])
+
+  useEffect(() => { recarregar() }, [recarregar])
+
+  useEffect(() => {
+    let atual = location.hash
+    const mudou = () => {
+      if (location.hash === atual) return
+      if (alterado && !confirm('Sair sem salvar o que você mudou?')) {
+        history.pushState(null, '', atual || '#/vagas')
+        return
+      }
+      alterado = false
+      atual = location.hash
+      setRota(lerRota())
+      window.scrollTo(0, 0)
+    }
+    const fechar = (e) => { if (alterado) e.preventDefault() }
+    addEventListener('hashchange', mudou)
+    addEventListener('beforeunload', fechar)
+    return () => {
+      removeEventListener('hashchange', mudou)
+      removeEventListener('beforeunload', fechar)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!aviso || aviso.erro) return
+    const t = setTimeout(() => setAviso(null), 5000)
+    return () => clearTimeout(t)
+  }, [aviso])
+
+  async function importar(arquivo) {
+    try {
+      let dados
+      try {
+        dados = JSON.parse(await arquivo.text())
+      } catch {
+        throw new Error('Esse arquivo não é uma vaga nem um currículo exportado (.json).')
+      }
+      const ehVaga = Boolean(dados?.vaga)
+      const salvo = await api(ehVaga ? '/candidaturas' : '/curriculos', { method: 'POST', corpo: dados })
+      await recarregar()
+      avisar(ehVaga ? `Vaga da ${salvo.empresa} importada.` : `Currículo “${salvo.titulo}” importado.`)
+      location.hash = `#/${ehVaga ? 'vagas' : 'curriculos'}/${salvo.id}`
+    } catch (e) {
+      avisar(e.message, true)
+    }
+  }
+
+  const pronto = vagas && curriculos
+  const principal = curriculos?.find((c) => c.padrao)
+  const comuns = { avisar, recarregar, marcarAlterado }
+
+  return (
+    <div className={rota.id ? 'app aberto' : 'app'}>
+      <header>
+        <strong>Minhas vagas</strong>
+        <nav>
+          <a href="#/vagas" aria-current={rota.aba === 'vagas' ? 'page' : undefined}>Candidaturas</a>
+          <a href="#/curriculos" aria-current={rota.aba === 'curriculos' ? 'page' : undefined}>Currículos</a>
+        </nav>
+      </header>
+
+      <aside>
+        <div className="acoes">
+          <a className="botao principal" href={`#/${rota.aba}/nova`}>
+            {rota.aba === 'vagas' ? 'Nova vaga' : 'Novo currículo'}
+          </a>
+          <Arquivo aceita=".json" aoEscolher={importar}>Importar</Arquivo>
+        </div>
+        {pronto && (rota.aba === 'vagas'
+          ? <ListaVagas vagas={vagas} atual={rota.id} />
+          : <ListaCurriculos curriculos={curriculos} atual={rota.id} />)}
+      </aside>
+
+      <main>
+        {pronto && rota.id && rota.aba === 'vagas' && (
+          <Candidatura key={rota.id} id={rota.id} base={principal?.conteudo || ''} {...comuns} />
+        )}
+        {pronto && rota.id && rota.aba === 'curriculos' && (
+          <Curriculo key={rota.id} id={rota.id} curriculos={curriculos} {...comuns} />
+        )}
+        {!rota.id && <p className="vazio">Escolha um item da lista ou crie um novo.</p>}
+      </main>
+
+      {aviso && (
+        <div className={aviso.erro ? 'aviso erro' : 'aviso'} role={aviso.erro ? 'alert' : 'status'}>
+          <span>{aviso.texto}</span>
+          <button onClick={() => setAviso(null)} aria-label="Fechar aviso">✕</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ListaVagas({ vagas, atual }) {
+  const [busca, setBusca] = useState('')
+  const [status, setStatus] = useState('')
+  if (!vagas.length) return <p className="vazio">Nenhuma vaga ainda. Crie uma ou importe o arquivo da vaga.</p>
+  const filtradas = vagas.filter((v) =>
+    (!status || v.status === status) &&
+    `${v.empresa} ${v.vaga} ${v.area}`.toLowerCase().includes(busca.toLowerCase()))
+  return (
+    <>
+      <div className="filtros">
+        <input type="search" placeholder="Buscar empresa ou vaga" aria-label="Buscar empresa ou vaga"
+          value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <select aria-label="Filtrar por situação" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">Todas ({vagas.length})</option>
+          {Object.entries(STATUS).map(([k, nome]) => (
+            <option key={k} value={k}>{nome} ({vagas.filter((v) => v.status === k).length})</option>
+          ))}
+        </select>
+      </div>
+      <ul className="lista">
+        {filtradas.map((v) => (
+          <li key={v.id}>
+            <a href={`#/vagas/${v.id}`} aria-current={atual === String(v.id) ? 'true' : undefined}>
+              <b>{v.empresa}</b>
+              <span>{v.vaga}</span>
+              <small>
+                <i className={`marca ${v.status}`} />{STATUS[v.status]}
+                {v.enviada_em && ` · ${dataCurta(v.enviada_em)}`}
+              </small>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {!filtradas.length && <p className="vazio">Nenhuma vaga com esse filtro.</p>}
+    </>
+  )
+}
+
+function ListaCurriculos({ curriculos, atual }) {
+  if (!curriculos.length) return <p className="vazio">Nenhum currículo ainda. O primeiro vira a base das vagas novas.</p>
+  return (
+    <ul className="lista">
+      {curriculos.map((c) => (
+        <li key={c.id}>
+          <a href={`#/curriculos/${c.id}`} aria-current={atual === String(c.id) ? 'true' : undefined}>
+            <b>{c.titulo}</b>
+            <small>{c.padrao ? 'Base das vagas novas' : c.arquivo_nome || 'Outra versão'}</small>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
