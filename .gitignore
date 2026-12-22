@@ -1,0 +1,15 @@
+# Dados pessoais: nunca vão para o GitHub
+dados/
+*.db
+*.db-*
+*.pdf
+*.docx
+curriculo*.json
+vaga*.json
+
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+frontend/dist/
+.env
